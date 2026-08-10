@@ -32,7 +32,7 @@ router.post(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       // Check admin permission
-      if (req.user!.role !== "ADMIN") {
+      if (req.user?.role !== "ADMIN") {
         return res.status(403).json({
           success: false,
           message: "Only admins can create categories",
@@ -42,17 +42,19 @@ router.post(
       const { name } = req.body;
 
       // Validate input
-      if (!name) {
+      if (!name || typeof name !== "string" || !name.trim()) {
         return res.status(400).json({
           success: false,
           message: "Category name is required",
         });
       }
 
+      const categoryName = name.trim();
+
       // Check duplicate category
       const existingCategory = await prisma.category.findUnique({
         where: {
-          name,
+          name: categoryName,
         },
       });
 
@@ -66,7 +68,7 @@ router.post(
       // Create category
       const category = await prisma.category.create({
         data: {
-          name,
+          name: categoryName,
         },
       });
 
@@ -75,7 +77,7 @@ router.post(
         message: "Category created successfully",
         data: category,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Create category error:", error);
 
       return res.status(500).json({
@@ -92,87 +94,49 @@ router.post(
  * Get all active categories
  *
  * PUBLIC ROUTE
- *
- * Query:
- * ?includeDeleted=true
- *
- * includeDeleted is ADMIN ONLY
  * ============================================
  */
-router.get(
-  "/",
-  async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const includeDeleted =
-        req.query.includeDeleted === "true";
+router.get("/", async (_req, res: Response) => {
+  try {
+    const categories = await prisma.category.findMany({
+      where: {
+        isDeleted: false,
+      },
 
-      // Deleted categories are only visible to admins.
-      if (includeDeleted) {
-        const authHeader = req.headers.authorization;
+      include: {
+        products: {
+          where: {
+            isDeleted: false,
+          },
 
-        if (!authHeader) {
-          return res.status(401).json({
-            success: false,
-            message: "Authentication required to view deleted categories",
-          });
-        }
-
-        try {
-          // We don't need to manually verify here.
-          // If you want includeDeleted functionality,
-          // use the protected admin endpoint instead.
-          return res.status(403).json({
-            success: false,
-            message: "Only admins can view deleted categories",
-          });
-        } catch {
-          return res.status(403).json({
-            success: false,
-            message: "Only admins can view deleted categories",
-          });
-        }
-      }
-
-      const categories = await prisma.category.findMany({
-        where: {
-          isDeleted: false,
-        },
-
-        include: {
-          products: {
-            where: {
-              isDeleted: false,
-            },
-
-            select: {
-              id: true,
-              name: true,
-              price: true,
-              status: true,
-            },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            status: true,
           },
         },
+      },
 
-        orderBy: {
-          createdAt: "desc",
-        },
-      });
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
 
-      return res.status(200).json({
-        success: true,
-        message: "Categories fetched successfully",
-        data: categories,
-      });
-    } catch (error: any) {
-      console.error("Get categories error:", error);
+    return res.status(200).json({
+      success: true,
+      message: "Categories fetched successfully",
+      data: categories,
+    });
+  } catch (error) {
+    console.error("Get categories error:", error);
 
-      return res.status(500).json({
-        success: false,
-        message: "Error fetching categories",
-      });
-    }
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching categories",
+    });
   }
-);
+});
 
 /**
  * ============================================
@@ -182,58 +146,55 @@ router.get(
  * PUBLIC ROUTE
  * ============================================
  */
-router.get(
-  "/:id",
-  async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const id = req.params.id as string;
+router.get("/:id", async (req, res: Response) => {
+  try {
+    const id = req.params.id as string;
 
-      const category = await prisma.category.findFirst({
-        where: {
-          id,
-          isDeleted: false,
-        },
+    const category = await prisma.category.findFirst({
+      where: {
+        id,
+        isDeleted: false,
+      },
 
-        include: {
-          products: {
-            where: {
-              isDeleted: false,
-            },
+      include: {
+        products: {
+          where: {
+            isDeleted: false,
+          },
 
-            select: {
-              id: true,
-              name: true,
-              description: true,
-              price: true,
-              image: true,
-              status: true,
-            },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            price: true,
+            image: true,
+            status: true,
           },
         },
-      });
+      },
+    });
 
-      if (!category) {
-        return res.status(404).json({
-          success: false,
-          message: "Category not found",
-        });
-      }
-
-      return res.status(200).json({
-        success: true,
-        message: "Category fetched successfully",
-        data: category,
-      });
-    } catch (error: any) {
-      console.error("Get category error:", error);
-
-      return res.status(500).json({
+    if (!category) {
+      return res.status(404).json({
         success: false,
-        message: "Error fetching category",
+        message: "Category not found",
       });
     }
+
+    return res.status(200).json({
+      success: true,
+      message: "Category fetched successfully",
+      data: category,
+    });
+  } catch (error) {
+    console.error("Get category error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching category",
+    });
   }
-);
+});
 
 /**
  * ============================================
@@ -249,7 +210,7 @@ router.patch(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       // Check admin permission
-      if (req.user!.role !== "ADMIN") {
+      if (req.user?.role !== "ADMIN") {
         return res.status(403).json({
           success: false,
           message: "Only admins can update categories",
@@ -260,12 +221,14 @@ router.patch(
       const { name } = req.body;
 
       // Validate input
-      if (!name) {
+      if (!name || typeof name !== "string" || !name.trim()) {
         return res.status(400).json({
           success: false,
           message: "Category name is required",
         });
       }
+
+      const categoryName = name.trim();
 
       // Check category exists
       const existingCategory = await prisma.category.findFirst({
@@ -285,7 +248,7 @@ router.patch(
       // Check duplicate name
       const duplicateCategory = await prisma.category.findFirst({
         where: {
-          name,
+          name: categoryName,
           id: {
             not: id,
           },
@@ -307,7 +270,7 @@ router.patch(
         },
 
         data: {
-          name,
+          name: categoryName,
         },
       });
 
@@ -316,7 +279,7 @@ router.patch(
         message: "Category updated successfully",
         data: updatedCategory,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Update category error:", error);
 
       return res.status(500).json({
@@ -341,7 +304,7 @@ router.delete(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       // Check admin permission
-      if (req.user!.role !== "ADMIN") {
+      if (req.user?.role !== "ADMIN") {
         return res.status(403).json({
           success: false,
           message: "Only admins can delete categories",
@@ -383,7 +346,7 @@ router.delete(
           id,
         },
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Delete category error:", error);
 
       return res.status(500).json({

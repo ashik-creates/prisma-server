@@ -11,7 +11,7 @@ const authMiddleware = (
   next: NextFunction
 ) => {
   try {
-    const token = req.cookies.token;
+    const token = req.cookies?.token;
 
     if (!token) {
       return res.status(401).json({
@@ -26,6 +26,8 @@ const authMiddleware = (
 
     next();
   } catch (error) {
+    console.error("Auth middleware error:", error);
+
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token",

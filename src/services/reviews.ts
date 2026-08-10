@@ -31,11 +31,7 @@ router.post(
   authMiddleware,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const {
-        rating,
-        comment,
-        productId,
-      } = req.body;
+      const { rating, comment, productId } = req.body;
 
       // User comes from JWT
       const userId = req.user!.userId;
@@ -91,17 +87,16 @@ router.post(
       }
 
       // Check existing review
-      const existingReview =
-        await prisma.review.findUnique({
-          where: {
-            userId_productId: {
-              userId,
-              productId,
-            },
+      const existingReview = await prisma.review.findUnique({
+        where: {
+          userId_productId: {
+            userId,
+            productId,
           },
-        });
+        },
+      });
 
-      // If active review already exists
+      // Prevent duplicate active review
       if (existingReview && !existingReview.isDeleted) {
         return res.status(409).json({
           success: false,
@@ -175,7 +170,7 @@ router.post(
         message: "Review created successfully",
         data: review,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Create review error:", error);
 
       return res.status(500).json({
@@ -201,13 +196,9 @@ router.post(
  */
 router.get("/", async (req, res: Response) => {
   try {
-    const productId = req.query.productId as
-      | string
-      | undefined;
+    const productId = req.query.productId as string | undefined;
 
-    const userId = req.query.userId as
-      | string
-      | undefined;
+    const userId = req.query.userId as string | undefined;
 
     const status = req.query.status as
       | "PENDING"
@@ -258,7 +249,7 @@ router.get("/", async (req, res: Response) => {
       message: "Reviews fetched successfully",
       data: reviews,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Get reviews error:", error);
 
     return res.status(500).json({
@@ -316,7 +307,7 @@ router.get("/:id", async (req, res: Response) => {
       message: "Review fetched successfully",
       data: review,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Get review error:", error);
 
     return res.status(500).json({
@@ -360,13 +351,12 @@ router.patch(
       const userRole = req.user!.role;
 
       // Find review
-      const existingReview =
-        await prisma.review.findFirst({
-          where: {
-            id,
-            isDeleted: false,
-          },
-        });
+      const existingReview = await prisma.review.findFirst({
+        where: {
+          id,
+          isDeleted: false,
+        },
+      });
 
       if (!existingReview) {
         return res.status(404).json({
@@ -376,17 +366,13 @@ router.patch(
       }
 
       // Check ownership
-      const isOwner =
-        existingReview.userId === userId;
-
-      const isAdmin =
-        userRole === "ADMIN";
+      const isOwner = existingReview.userId === userId;
+      const isAdmin = userRole === "ADMIN";
 
       if (!isOwner && !isAdmin) {
         return res.status(403).json({
           success: false,
-          message:
-            "You are not allowed to update this review",
+          message: "You are not allowed to update this review",
         });
       }
 
@@ -405,63 +391,58 @@ router.patch(
         });
       }
 
-      // Only admin can change review status
-      if (
-        status !== undefined &&
-        !isAdmin
-      ) {
+      // Only admin can change status
+      if (status !== undefined && !isAdmin) {
         return res.status(403).json({
           success: false,
-          message:
-            "Only admins can change review status",
+          message: "Only admins can change review status",
         });
       }
 
       // Update review
-      const updatedReview =
-        await prisma.review.update({
-          where: {
-            id,
-          },
+      const updatedReview = await prisma.review.update({
+        where: {
+          id,
+        },
 
-          data: {
-            ...(rating !== undefined && {
-              rating,
+        data: {
+          ...(rating !== undefined && {
+            rating,
+          }),
+
+          ...(comment !== undefined && {
+            comment,
+          }),
+
+          ...(status !== undefined &&
+            isAdmin && {
+              status,
             }),
+        },
 
-            ...(comment !== undefined && {
-              comment,
-            }),
-
-            ...(status !== undefined &&
-              isAdmin && {
-                status,
-              }),
-          },
-
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
-
-            product: {
-              select: {
-                id: true,
-                name: true,
-              },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
             },
           },
-        });
+
+          product: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      });
 
       return res.status(200).json({
         success: true,
         message: "Review updated successfully",
         data: updatedReview,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Update review error:", error);
 
       return res.status(500).json({
@@ -506,17 +487,13 @@ router.delete(
       }
 
       // Check ownership
-      const isOwner =
-        review.userId === userId;
-
-      const isAdmin =
-        userRole === "ADMIN";
+      const isOwner = review.userId === userId;
+      const isAdmin = userRole === "ADMIN";
 
       if (!isOwner && !isAdmin) {
         return res.status(403).json({
           success: false,
-          message:
-            "You are not allowed to delete this review",
+          message: "You are not allowed to delete this review",
         });
       }
 
@@ -538,7 +515,7 @@ router.delete(
           id,
         },
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Delete review error:", error);
 
       return res.status(500).json({

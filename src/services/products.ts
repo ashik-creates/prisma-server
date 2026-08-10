@@ -40,7 +40,7 @@ router.post(
         categoryId,
       } = req.body;
 
-      // Seller comes from JWT
+      // sellerId comes from authenticated JWT
       const sellerId = req.user!.userId;
 
       // Validate required fields
@@ -51,8 +51,25 @@ router.post(
         });
       }
 
+      // Validate name
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Product name is required",
+        });
+      }
+
       // Validate price
-      if (Number(price) < 0) {
+      const productPrice = Number(price);
+
+      if (Number.isNaN(productPrice)) {
+        return res.status(400).json({
+          success: false,
+          message: "Price must be a valid number",
+        });
+      }
+
+      if (productPrice < 0) {
         return res.status(400).json({
           success: false,
           message: "Price cannot be negative",
@@ -74,7 +91,7 @@ router.post(
         });
       }
 
-      // Check seller
+      // Check authenticated seller
       const seller = await prisma.user.findFirst({
         where: {
           id: sellerId,
@@ -85,16 +102,16 @@ router.post(
       if (!seller) {
         return res.status(404).json({
           success: false,
-          message: "Seller not found",
+          message: "User not found",
         });
       }
 
       // Create product
       const product = await prisma.product.create({
         data: {
-          name,
+          name: name.trim(),
           description,
-          price,
+          price: productPrice,
           image,
           status: status || "ACTIVE",
           categoryId,
@@ -124,7 +141,7 @@ router.post(
         message: "Product created successfully",
         data: product,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Create product error:", error);
 
       return res.status(500).json({
@@ -149,12 +166,15 @@ router.post(
  */
 router.get("/", async (req, res: Response) => {
   try {
-    const categoryId = req.query.categoryId as string | undefined;
-    const status = req.query.status as
-      | "ACTIVE"
-      | "INACTIVE"
-      | "ARCHIVED"
-      | undefined;
+    const categoryId =
+      typeof req.query.categoryId === "string"
+        ? req.query.categoryId
+        : undefined;
+
+    const status =
+      typeof req.query.status === "string"
+        ? req.query.status
+        : undefined;
 
     const products = await prisma.product.findMany({
       where: {
@@ -165,7 +185,7 @@ router.get("/", async (req, res: Response) => {
         }),
 
         ...(status && {
-          status,
+          status: status as any,
         }),
       },
 
@@ -196,7 +216,7 @@ router.get("/", async (req, res: Response) => {
       message: "Products fetched successfully",
       data: products,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Get products error:", error);
 
     return res.status(500).json({
@@ -216,7 +236,7 @@ router.get("/", async (req, res: Response) => {
  */
 router.get("/:id", async (req, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = req.params.id;
 
     const product = await prisma.product.findFirst({
       where: {
@@ -278,7 +298,7 @@ router.get("/:id", async (req, res: Response) => {
       message: "Product fetched successfully",
       data: product,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Get product error:", error);
 
     return res.status(500).json({
@@ -330,7 +350,7 @@ router.patch(
         });
       }
 
-      // Only owner or admin can update
+      // Check ownership
       const isOwner = existingProduct.sellerId === userId;
       const isAdmin = userRole === "ADMIN";
 
@@ -341,16 +361,38 @@ router.patch(
         });
       }
 
-      // Validate price
-      if (price !== undefined && Number(price) < 0) {
+      // Validate name
+      if (
+        name !== undefined &&
+        (typeof name !== "string" || !name.trim())
+      ) {
         return res.status(400).json({
           success: false,
-          message: "Price cannot be negative",
+          message: "Product name cannot be empty",
         });
       }
 
+      // Validate price
+      if (price !== undefined) {
+        const productPrice = Number(price);
+
+        if (Number.isNaN(productPrice)) {
+          return res.status(400).json({
+            success: false,
+            message: "Price must be a valid number",
+          });
+        }
+
+        if (productPrice < 0) {
+          return res.status(400).json({
+            success: false,
+            message: "Price cannot be negative",
+          });
+        }
+      }
+
       // Check category if changing
-      if (categoryId) {
+      if (categoryId !== undefined) {
         const category = await prisma.category.findFirst({
           where: {
             id: categoryId,
@@ -374,7 +416,7 @@ router.patch(
 
         data: {
           ...(name !== undefined && {
-            name,
+            name: name.trim(),
           }),
 
           ...(description !== undefined && {
@@ -382,7 +424,7 @@ router.patch(
           }),
 
           ...(price !== undefined && {
-            price,
+            price: Number(price),
           }),
 
           ...(image !== undefined && {
@@ -421,7 +463,7 @@ router.patch(
         message: "Product updated successfully",
         data: updatedProduct,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Update product error:", error);
 
       return res.status(500).json({
@@ -465,7 +507,7 @@ router.delete(
         });
       }
 
-      // Check owner/admin
+      // Check ownership
       const isOwner = product.sellerId === userId;
       const isAdmin = userRole === "ADMIN";
 
@@ -494,7 +536,7 @@ router.delete(
           id,
         },
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Delete product error:", error);
 
       return res.status(500).json({
