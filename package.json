@@ -1,8 +1,8 @@
 {
   "name": "prisma-server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Express API with Prisma and PostgreSQL",
+  "main": "src/server.ts",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc",
