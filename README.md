@@ -8,6 +8,15 @@ A production-style **Express + Prisma + PostgreSQL** REST API for a marketplace 
 
 ---
 
+## 🔐 Demo Admin Login
+
+| Field      | Value            |
+| ---------- | ---------------- |
+| **Email**  | `admin@admin.com` |
+| **Password** | `Admin1234`     |
+
+---
+
 ## 📦 Tech Stack
 
 | Layer      | Technology                                                    |
